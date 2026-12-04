@@ -1,7 +1,8 @@
 name: Build hongguo-web ARM64 image for N3
 
 # 在手机浏览器打开本仓库 → Actions → 选这个工作流 → Run workflow，
-# 输入版本号（默认 1.4.0），跑完后在本次运行页面底部下载 hongguo-web-n3.tar。
+# 输入版本号（默认 1.4.0），跑完后打开仓库的 Releases 页面，
+# 直接下载 hongguo-web-n3.tar（原始 tar 文件，无需解压）。
 
 on:
   workflow_dispatch:
@@ -13,8 +14,7 @@ on:
         type: string
 
 permissions:
-  contents: read
-  actions: write
+  contents: write
 
 jobs:
   build:
@@ -51,11 +51,18 @@ jobs:
           sha256sum hongguo-web-n3.tar | tee hongguo-web-n3.tar.sha256
           ls -lh hongguo-web-n3.tar hongguo-web-n3.tar.sha256
 
-      - name: Upload tar artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish raw tar as release asset
+        uses: softprops/action-gh-release@v2
         with:
-          name: hongguo-web-${{ inputs.version }}-arm64
-          path: |
+          tag_name: v${{ inputs.version }}-n3
+          name: hongguo-web v${{ inputs.version }} N3 ARM64
+          body: |
+            hongguo-web v${{ inputs.version }} 的拾光坞 N3（RK3566 / ARM64）Docker 镜像。
+
+            直接下载 **hongguo-web-n3.tar**（约 82 MB），上传到 N3 的「个人空间 → 我的镜像」目录，
+            在【镜像管理 → 导入】里填写该 tar 的完整路径即可。无需解压、无需改文件名。
+
+            hongguo-web-n3.tar.sha256 是校验文件，可选下载。
+          files: |
             hongguo-web-n3.tar
             hongguo-web-n3.tar.sha256
-          retention-days: 90
