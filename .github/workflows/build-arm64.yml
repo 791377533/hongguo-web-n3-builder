@@ -1,0 +1,60 @@
+name: Build hongguo-web ARM64 image for N3
+
+# 在手机浏览器打开本仓库 → Actions → 选这个工作流 → Run workflow，
+# 输入版本号（默认 1.4.0），跑完后在本次运行页面底部下载 hongguo-web-n3.tar。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'hongguo-web 版本（如 1.4.0）'
+        required: true
+        default: '1.4.0'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Download source v${{ inputs.version }}
+        run: |
+          set -e
+          mkdir -p context
+          curl -fsSL "https://github.com/sunnysky123/hongguo-web/archive/refs/tags/v${{ inputs.version }}.tar.gz" \
+            | tar -xz --strip-components=1 -C context
+          test -f context/server/src/main.js
+          test -f context/server/config/config.json
+          echo "source ready: $(ls context | tr '\n' ' ')"
+
+      - name: Build and export linux/arm64 image
+        run: |
+          set -e
+          docker buildx build --platform linux/arm64 \
+            --build-arg BASE_IMAGE=node:24-bookworm-slim \
+            -t hongguo-web:n3 \
+            -f Dockerfile \
+            --output type=docker,dest=hongguo-web-n3.tar \
+            context
+          sha256sum hongguo-web-n3.tar | tee hongguo-web-n3.tar.sha256
+          ls -lh hongguo-web-n3.tar hongguo-web-n3.tar.sha256
+
+      - name: Upload tar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hongguo-web-${{ inputs.version }}-arm64
+          path: |
+            hongguo-web-n3.tar
+            hongguo-web-n3.tar.sha256
+          retention-days: 90
