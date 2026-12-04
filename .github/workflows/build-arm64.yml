@@ -1,10 +1,11 @@
 name: Build hongguo-web ARM64 image for N3
 
-# 在手机浏览器打开本仓库 → Actions → 选这个工作流 → Run workflow，
-# 输入版本号（默认 1.4.0），跑完后打开仓库的 Releases 页面，
-# 直接下载 hongguo-web-n3.tar（原始 tar 文件，无需解压）。
+# 每次 push 到 main 或在手机浏览器点 Run workflow 都会构建一次，
+# 构建完成后自动发布 Release，直接在 Releases 页面下载 hongguo-web-n3.tar（原始 tar，无需解压）。
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
@@ -29,11 +30,20 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Download source v${{ inputs.version }}
+      - name: Determine version
+        id: ver
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "value=${{ inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            echo "value=1.4.0" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Download source v${{ steps.ver.outputs.value }}
         run: |
           set -e
           mkdir -p context
-          curl -fsSL "https://github.com/sunnysky123/hongguo-web/archive/refs/tags/v${{ inputs.version }}.tar.gz" \
+          curl -fsSL "https://github.com/sunnysky123/hongguo-web/archive/refs/tags/v${{ steps.ver.outputs.value }}.tar.gz" \
             | tar -xz --strip-components=1 -C context
           test -f context/server/src/main.js
           test -f context/server/config/config.json
@@ -54,10 +64,10 @@ jobs:
       - name: Publish raw tar as release asset
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version }}-n3
-          name: hongguo-web v${{ inputs.version }} N3 ARM64
+          tag_name: v${{ steps.ver.outputs.value }}-n3
+          name: hongguo-web v${{ steps.ver.outputs.value }} N3 ARM64
           body: |
-            hongguo-web v${{ inputs.version }} 的拾光坞 N3（RK3566 / ARM64）Docker 镜像。
+            hongguo-web v${{ steps.ver.outputs.value }} 的拾光坞 N3（RK3566 / ARM64）Docker 镜像。
 
             直接下载 **hongguo-web-n3.tar**（约 82 MB），上传到 N3 的「个人空间 → 我的镜像」目录，
             在【镜像管理 → 导入】里填写该 tar 的完整路径即可。无需解压、无需改文件名。
